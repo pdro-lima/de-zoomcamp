@@ -2,10 +2,7 @@
 import pandas as pd
 from sqlalchemy import create_engine
 from tqdm import tqdm
-
-# %%
-url = "https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/yellow_tripdata_2021-01.csv.gz"
-engine = create_engine("postgresql+psycopg://root:root@localhost:5432/ny_taxi")
+import click
 
 # %%
 dtype = {
@@ -33,16 +30,31 @@ parse_dates = [
 ]
 
 # %%
-parse_dfs = pd.read_csv(url, chunksize=100000, dtype=dtype, parse_dates=parse_dates)
+@click.command()
+@click.option("--ano", default=2021, type=int, show_default=True)
+@click.option("--mes", default=1, type=int, show_default=True)
+@click.option("--usuario", default='root', show_default=True)
+@click.option("--senha", default='root', show_default=True)
+@click.option("--db", default='ny_taxi', show_default=True)
+@click.option("--tabela", default=f'yellow_taxi_data', show_default=True)
+@click.option("--host", default='localhost', show_default=True)
+@click.option("--porta", default=5432, show_default=True)
 
-first = True
-for chunk in tqdm(parse_dfs):
+def main(ano, mes, usuario, senha, db, tabela, host, porta):
 
-    if first:
-        chunk.head(0).to_sql(name='yellow_taxi_data', con=engine, index=False, if_exists='replace')
-        first = False
+    url = f"https://github.com/DataTalksClub/nyc-tlc-data/releases/download/yellow/yellow_tripdata_{ano}-{format(mes, "02d")}.csv.gz"
+    engine = create_engine(f"postgresql+psycopg://{usuario}:{senha}@{host}:{porta}/{db}")
 
-    chunk.to_sql(name='yellow_taxi_data', con=engine, index=False, if_exists='append')
+    parse_dfs = pd.read_csv(url, chunksize=100000, dtype=dtype, parse_dates=parse_dates)
+    first = True
+    for chunk in tqdm(parse_dfs):
+
+        if first:
+            chunk.head(0).to_sql(name=tabela, con=engine, index=False, if_exists='replace')
+            first = False
+
+        chunk.to_sql(name=tabela, con=engine, index=False, if_exists='append')
 
 
-
+if __name__ == "__main__":
+    main()
